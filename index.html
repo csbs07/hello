@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Schedule Hub</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',sans-serif}
+  body{background:#f4f7fb;color:#003366}
+  header{background:#0047ab;color:white;text-align:center;padding:15px;font-weight:800;font-size:1.5rem}
+  .login-container{max-width:360px;margin:50px auto;background:white;padding:30px;border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,0.1)}
+  .login-container h2{text-align:center;margin-bottom:20px;color:#0047ab}
+  label{display:block;margin-bottom:5px;font-weight:600}
+  input,select{width:100%;padding:10px;margin-bottom:15px;border:1.5px solid #ccc;border-radius:8px;font-size:1rem}
+  input:focus,select:focus{outline:none;border-color:#0047ab;box-shadow:0 0 6px #0047ab66}
+  button{width:100%;padding:12px;border:none;border-radius:8px;background:#ffcc00;color:#0047ab;font-weight:700;cursor:pointer;font-size:1rem}
+  button:hover{background:#e6b800}
+
+  /* HOME */
+  #homePage{display:none}
+  nav{background:#0047ab;color:white;display:flex;justify-content:space-around;padding:10px 0}
+  nav div{cursor:pointer;font-weight:600;padding:6px 12px;border-radius:6px}
+  nav div.active,nav div:hover{background:#ffcc00;color:#0047ab}
+  main{padding:20px}
+
+  /* TIMETABLE */
+  .search-box{margin:10px 0;display:flex;gap:8px}
+  .search-box input{flex:1;padding:10px;border-radius:8px;border:1.5px solid #ccc}
+  .search-box button{width:100px;background:#0047ab;color:#fff}
+  table{width:100%;border-collapse:collapse;margin-top:15px;font-size:0.95rem}
+  th,td{border:1px solid #ccc;padding:8px;text-align:center}
+  th{background:#0047ab;color:white}
+  .slot{background:#dff1ff;border-radius:6px;padding:6px;font-weight:600}
+  .sub{font-size:0.85rem;color:#0047ab;font-weight:500}
+  .room{font-size:0.8rem;color:#333}
+
+  /* SCHEDULE (STAFF) */
+  .btn-row{display:flex;gap:10px;margin-bottom:15px}
+  .btn-row button{flex:1}
+  .staff-list{margin-top:10px}
+  .staff-item{background:white;border-radius:8px;padding:10px;margin-bottom:8px;box-shadow:0 2px 6px rgba(0,0,0,0.05)}
+  .staff-item h4{color:#0047ab}
+
+  @media(max-width:600px){
+    table{font-size:0.8rem}
+  }
+</style>
+</head>
+<body>
+
+<header>SCHEDULE HUB</header>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage" class="login-container">
+  <h2>Login</h2>
+  <form id="loginForm">
+    <label>Login As</label>
+    <select id="role" required>
+      <option value="">-- Select Role --</option>
+      <option value="student">Student</option>
+      <option value="staff">Staff</option>
+    </select>
+    <label>Username</label>
+    <input type="text" id="username" required placeholder="Enter username" />
+    <label>Password</label>
+    <input type="password" id="password" required placeholder="Enter password" />
+    <button type="submit">Sign In</button>
+  </form>
+</div>
+
+<!-- HOME PAGE -->
+<div id="homePage">
+  <nav id="menu"></nav>
+  <main id="content"></main>
+</div>
+<script>
+    const loginForm=document.getElementById('loginForm');
+    const loginPage=document.getElementById('loginPage');
+    const homePage=document.getElementById('homePage');
+    const menu=document.getElementById('menu');
+    const content=document.getElementById('content');
+  
+    const validPasswords={student:'std@as',staff:'staff@as'};
+    const menus={
+      student:['Dashboard','Timetable','Notice'],
+      staff:['Dashboard','Timetable','Schedule','Notice']
+    };
+  
+    const timeSlots=[
+      '9:00 - 9:50','9:50 - 10:40','11:00 - 11:50',
+      '11:50 - 12:40','1:40 - 2:30','2:30 - 3:20','3:20 - 5:00'
+    ];
+    const days=['Monday','Tuesday','Wednesday','Thursday','Friday'];
+  
+    let staffData=JSON.parse(localStorage.getItem('staffData'))||{
+      "Meera": {
+        "Monday":[
+          {time:'9:00 - 9:50',subject:'Calculus I',room:'Room 301'},
+          {time:'10:00 - 10:50',subject:'Linear Algebra',room:'Lab 205'}
+        ],
+        "Tuesday":[{time:'11:00 - 11:50',subject:'Computer Science',room:'Auditorium'}],
+        "Wednesday":[{time:'13:00 - 13:50',subject:'Physics Lab',room:'Lab 103'}],
+        "Thursday":[],
+        "Friday":[{time:'14:00 - 15:00',subject:'Data Structures',room:'Room 405'}]
+      }
+    };
+  
+    let role=null;
+  
+    loginForm.addEventListener('submit',e=>{
+      e.preventDefault();
+      role=document.getElementById('role').value;
+      const user=document.getElementById('username').value.trim();
+      const pass=document.getElementById('password').value.trim();
+      if(!role||!user||!pass){alert('Please fill all fields');return;}
+      if(pass!==validPasswords[role]){alert('Wrong password');return;}
+      loginPage.style.display='none';homePage.style.display='block';
+      buildMenu(role);
+    });
+  
+    function buildMenu(role){
+      menu.innerHTML='';
+      menus[role].forEach((item,i)=>{
+        const d=document.createElement('div');
+        d.textContent=item;
+        if(i===0)d.classList.add('active');
+        d.onclick=()=>{
+          menu.querySelectorAll('div').forEach(x=>x.classList.remove('active'));
+          d.classList.add('active');
+          loadContent(item.toLowerCase());
+        };
+        menu.appendChild(d);
+      });
+      loadContent('dashboard');
+    }
+  
+    function loadContent(page){
+      if(page==='dashboard'){
+        content.innerHTML=`<h2>Welcome, ${role.charAt(0).toUpperCase()+role.slice(1)}</h2>
+        <p></p>`;
+      }
+      else if(page==='timetable'){ renderTimetablePage(); }
+      else if(page==='schedule'){ renderSchedulePage(); }
+      else if(page==='notice'){ content.innerHTML='<h2>Notice</h2><p>No new notices.</p>'; }
+    }
+  
+    function renderTimetablePage(){
+      let html=`<h2>Staff Timetable</h2>
+      <div class="search-box">
+        <input type="text" id="staffSearch" placeholder="Search staff by name..." />
+        <button id="searchBtn">Search</button>
+      </div>
+      <div id="tableContainer"></div>`;
+      content.innerHTML=html;
+      document.getElementById('searchBtn').onclick=()=>{
+        const name=document.getElementById('staffSearch').value.trim();
+        if(!name){alert('Enter staff name');return;}
+        displayTimetable(name);
+      };
+    }
+  
+    function displayTimetable(name){
+      const data=staffData[name];
+      const container=document.getElementById('tableContainer');
+      if(!data){container.innerHTML=`<p>No timetable found for ${name}</p>`;return;}
+      let table='<table><thead><tr><th>Time</th>';
+      days.forEach(d=>table+=`<th>${d}</th>`);table+='</tr></thead><tbody>';
+      timeSlots.forEach(slot=>{
+        table+=`<tr><td>${slot}</td>`;
+        days.forEach(day=>{
+          const entry=(data[day]||[]).find(s=>s.time===slot);
+          if(entry){
+            table+=`<td><div class="slot">${entry.subject}<div class="room">${entry.room}</div></div></td>`;
+          }else table+='<td></td>';
+        });
+        table+='</tr>';
+      });
+      table+='</tbody></table>';
+      container.innerHTML=`<h3>${name}'s Timetable</h3>`+table;
+    }
+  
+    function renderSchedulePage(){
+      if(role!=='staff'){content.innerHTML='<p>Access denied.</p>';return;}
+      let html=`<h2>Manage Staff Schedule</h2>
+      <div class="btn-row">
+        <button id="addBtn">Add / Edit Schedule</button>
+        <button id="removeBtn">Remove Staff</button>
+      </div>
+      <div class="staff-list" id="staffList"></div>`;
+      content.innerHTML=html;
+      renderStaffList();
+      document.getElementById('addBtn').onclick=()=>addStaffForm();
+      document.getElementById('removeBtn').onclick=()=>removeStaffForm();
+    }
+  
+    function renderStaffList(){
+      const list=document.getElementById('staffList');
+      list.innerHTML='';
+      Object.keys(staffData).forEach(name=>{
+        const div=document.createElement('div');
+        div.className='staff-item';
+        div.innerHTML=`<h4>${name}</h4><p>${Object.keys(staffData[name]).length} day(s) scheduled</p>`;
+        list.appendChild(div);
+      });
+    }
+  
+    // ✅ FIXED FUNCTION — ADD or EDIT STAFF ENTRY
+    function addStaffForm(){
+      let html=`<h3>Add / Edit Staff Schedule</h3>
+        <label>Staff Name</label><input id="newStaff" placeholder="Enter staff name" />
+        <label>Day</label><select id="daySel">${days.map(d=>`<option>${d}</option>`)}</select>
+        <label>Time Slot</label><select id="timeSel">${timeSlots.map(t=>`<option>${t}</option>`)}</select>
+        <label>Subject</label><input id="subj" placeholder="Subject name" />
+        <label>Room</label><input id="room" placeholder="Room/Lab number" />
+        <button id="saveBtn">Save / Update</button>`;
+      content.innerHTML=html;
+  
+      document.getElementById('saveBtn').onclick=()=>{
+        const name=document.getElementById('newStaff').value.trim();
+        const day=document.getElementById('daySel').value;
+        const time=document.getElementById('timeSel').value;
+        const subj=document.getElementById('subj').value.trim();
+        const room=document.getElementById('room').value.trim();
+        if(!name||!subj){alert('Fill all fields');return;}
+        if(!staffData[name])staffData[name]={};
+        if(!staffData[name][day])staffData[name][day]=[];
+  
+        // 🔧 Check if time slot already exists -> Update instead of duplicate
+        const existing = staffData[name][day].findIndex(s=>s.time===time);
+        if(existing>=0){
+          staffData[name][day][existing]={time,subject:subj,room};
+          alert('Updated existing schedule!');
+        }else{
+          staffData[name][day].push({time,subject:subj,room});
+          alert('New schedule added!');
+        }
+  
+        localStorage.setItem('staffData',JSON.stringify(staffData));
+        renderSchedulePage();
+      };
+    }
+  
+    function removeStaffForm(){
+      let html=`<h3>Remove Staff</h3><label>Select Staff</label>
+      <select id="remSel">${Object.keys(staffData).map(n=>`<option>${n}</option>`)}</select>
+      <button id="delBtn">Delete</button>`;
+      content.innerHTML=html;
+      document.getElementById('delBtn').onclick=()=>{
+        const name=document.getElementById('remSel').value;
+        if(confirm(`Delete ${name}'s schedule?`)){
+          delete staffData[name];
+          localStorage.setItem('staffData',JSON.stringify(staffData));
+          alert('Removed!');
+          renderSchedulePage();
+        }
+      };
+    }
+  </script>
+</body>
+</html>
